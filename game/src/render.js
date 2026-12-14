@@ -1,7 +1,8 @@
 // All drawing: a dawn-to-dusk lake, the dock and angler, line and bobber,
 // fish under the surface, and the HUD — clock, coins, catch log and shop.
 
-import { SPOTS, GEAR } from './species.js';
+import { SPOTS, GEAR, SPECIES } from './species.js';
+import { ACHIEVEMENTS } from './world.js';
 
 export const W = 1280, H = 720;
 const WATER_Y = 468; // horizon line in logical pixels
@@ -39,6 +40,7 @@ export function draw(ctx, game) {
   drawShadows(ctx, game);
   drawDockAndAngler(ctx, game);
   drawLine(ctx, game);
+  if (game.weather.id === 'rain') drawRain(ctx, game);
   drawHud(ctx, game);
   if (game.phase === 'shop') drawShop(ctx, game);
   if (game.phase === 'dayend') drawDayEnd(ctx, game);
@@ -273,13 +275,25 @@ function clockText(hour) {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+function drawRain(ctx, game) {
+  ctx.strokeStyle = 'rgba(200,225,245,0.5)'; ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  for (let i = 0; i < 90; i++) {
+    const x = ((i * 137 + game.now * 320) % (W + 60)) - 30;
+    const y = ((i * 89 + game.now * 640) % H);
+    ctx.moveTo(x, y); ctx.lineTo(x - 5, y + 16);
+  }
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(40,60,90,0.18)'; ctx.fillRect(0, 0, W, H);
+}
+
 function drawHud(ctx, game) {
   ctx.textAlign = 'left';
-  panel(ctx, 16, 14, 520, 54);
+  panel(ctx, 16, 14, 640, 54);
   ctx.fillStyle = '#f4ead2'; ctx.font = 'bold 25px Georgia, serif';
   ctx.fillText('Dawn Cast', 32, 49);
   ctx.font = '19px Georgia, serif'; ctx.fillStyle = '#cfe0ea';
-  ctx.fillText(`${clockText(game.hour)}   🪙 ${game.coins}   🎣 ${game.log.length} caught`, 196, 48);
+  ctx.fillText(`${clockText(game.hour)}  ${game.weather.icon} ${game.weather.name}   🪙 ${game.coins}   🎣 ${game.log.length}${game.streak >= 3 ? `   🔥×${game.streak}` : ''}`, 196, 48);
 
   // spots
   SPOTS.forEach((spot, i) => {
@@ -356,6 +370,20 @@ function drawLog(ctx, game) {
     ctx.fillStyle = '#9db8c8'; ctx.font = 'italic 15px Georgia, serif';
     ctx.fillText('Nothing yet. The lake is patient.', x + 16, y + 58);
   }
+  // species album
+  const ay = y + 76 + Math.max(rows.length, 1) * 27;
+  panel(ctx, x, ay, w, 132, 0.55);
+  ctx.fillStyle = '#ffd94a'; ctx.font = 'bold 17px Georgia, serif';
+  ctx.fillText(`Species Album ${Object.keys(game.album).length}/${SPECIES.length}`, x + 16, ay + 26);
+  SPECIES.forEach((sp, i) => {
+    const cx = x + 30 + (i % 5) * 52, cy = ay + 56 + Math.floor(i / 5) * 38;
+    const got = game.album[sp.id];
+    drawFishShape(ctx, cx, cy, 0.42, got ? sp : { body: '#3a4a58', fin: '#2c3a46' }, 1, got ? 1 : 0.75);
+    if (got) {
+      ctx.fillStyle = '#cfe0ea'; ctx.font = '11px Georgia, serif'; ctx.textAlign = 'center';
+      ctx.fillText(`${got.toFixed(1)}kg`, cx, cy + 24); ctx.textAlign = 'left';
+    }
+  });
 }
 
 function drawShop(ctx, game) {
@@ -393,7 +421,7 @@ function wrapText(ctx, text, x, y, maxW, lh) {
 }
 
 function drawDayEnd(ctx, game) {
-  panel(ctx, 340, 130, 600, 420, 0.94);
+  panel(ctx, 320, 110, 640, 460, 0.94);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffd94a'; ctx.font = 'bold 38px Georgia, serif';
   ctx.fillText('The Day Is Sold', W / 2, 196);
@@ -407,7 +435,13 @@ function drawDayEnd(ctx, game) {
   game.log.slice(-6).forEach((c, i) => {
     ctx.fillText(`${clockText(c.hour)}  ${c.name}  ${c.kg.toFixed(2)} kg  +${c.price}`, W / 2, 338 + i * 30);
   });
+  const rank = total >= 600 ? 'S — Legend of the Lake' : total >= 400 ? 'A — Master Angler' : total >= 250 ? 'B — Seasoned Hand' : total >= 120 ? 'C — Dock Regular' : 'D — Still Learning';
+  ctx.fillStyle = '#ffd94a'; ctx.font = 'bold 24px Georgia, serif';
+  ctx.fillText(`Rank ${rank}`, W / 2, 486);
+  ctx.font = '16px Georgia, serif'; ctx.fillStyle = '#cfe0ea';
+  const names = ACHIEVEMENTS.filter(a => game.achievements.includes(a.id)).map(a => a.name);
+  ctx.fillText(names.length ? `🏆 ${names.join(' · ')}` : 'No achievements today — the lake keeps its secrets.', W / 2, 514);
   ctx.fillStyle = '#ffd94a'; ctx.font = 'bold 20px Georgia, serif';
-  ctx.fillText('Press R for a new dawn', W / 2, 522);
+  ctx.fillText('Press R for a new dawn', W / 2, 546);
   ctx.textAlign = 'left';
 }

@@ -4,7 +4,7 @@
 
 import { newGame, update, pressDown, pressUp, setSpot, buyGear } from './world.js';
 import { draw, W, H } from './render.js';
-import { SPECIES } from './species.js';
+import { SPECIES, WEATHERS } from './species.js';
 import { wakeAudio, sfx } from './audio.js';
 
 const canvas = document.getElementById('game');
@@ -51,15 +51,20 @@ function stageShot(name) {
     { x: 0.66, y: 0.655, r: 16, a: 0.7 },
     { x: 0.66, y: 0.655, r: 30, a: 0.4 },
   ];
+  game.album = { minnow: 0.18, perch: 0.74, trout: 1.62, carp: 2.85, koi: 1.4 };
+  game.achievements = ['first', 'koi'];
+  game.streak = 4;
   if (name === 'cast') {
     game.phase = 'bite';
     game.bobber = { x: 0.66, y: 0.65, tx: 0.66, t: 1 };
     game.message = 'It dips — click NOW to hook!';
   } else if (name === 'fight') {
+    game.weather = WEATHERS[2];
+    game.hour = 17.6;
     game.phase = 'fighting';
     game.reeling = true;
-    game.fish = { species: SPECIES[3], kg: 3.42, stamina: 0.6, distance: 0.58, tension: 0.68, surge: 0.4, surgeAt: 1e9 };
-    game.message = 'Hold to reel — keep the tension needle in the green.';
+    game.fish = { species: SPECIES[9], kg: 9.6, stamina: 0.6, distance: 0.58, tension: 0.68, surge: 0.4, surgeAt: 1e9 };
+    game.message = 'PERFECT HOOK! King Sturgeon — hold to reel, ease off on surges!';
   } else if (name === 'shop') {
     game.phase = 'shop';
     game.owned.add('rod2'); game.owned.add('bait2');

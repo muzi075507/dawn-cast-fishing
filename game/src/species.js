@@ -10,6 +10,15 @@ export const SPECIES = [
   { id: 'carp',    name: 'Golden Carp',    body: '#e8c766', fin: '#c79a2e', kg: [1.5, 6.0],   value: 34, fight: 0.7,  spots: ['dock', 'deep'],        hours: [9, 17] },
   { id: 'catfish', name: 'Old Catfish',    body: '#6b7f8e', fin: '#42525f', kg: [3.0, 11.0],  value: 55, fight: 1.0,  spots: ['deep'],                hours: [16, 20] },
   { id: 'koi',     name: 'Moon Koi',       body: '#f2ede4', fin: '#d96a4a', kg: [0.8, 3.0],   value: 90, fight: 0.55, spots: ['deep', 'reeds'],       hours: [5, 7] },
+  { id: 'eel',     name: 'Glass Eel',      body: '#bfe8e2', fin: '#5aa79b', kg: [0.4, 1.8],   value: 42, fight: 0.6,  spots: ['reeds', 'deep'],       hours: [17, 20] },
+  { id: 'salmon',  name: 'Ember Salmon',   body: '#e8763c', fin: '#a34a1e', kg: [2.0, 7.5],   value: 68, fight: 0.95, spots: ['deep'],                hours: [5, 9] },
+  { id: 'sturgeon',name: 'King Sturgeon',  body: '#8a7a5c', fin: '#5c4f36', kg: [6.0, 18.0],  value: 160, fight: 1.15, spots: ['deep'],               hours: [12, 20] },
+];
+
+export const WEATHERS = [
+  { id: 'calm',   name: 'Calm',   icon: '☀', bite: 1.0, rare: 1.0, blurb: 'glass water' },
+  { id: 'breeze', name: 'Breeze', icon: '🍃', bite: 1.15, rare: 1.2, blurb: 'ripples hide the line' },
+  { id: 'rain',   name: 'Rain',   icon: '🌧', bite: 1.5, rare: 1.8, blurb: 'fish rise in the rain!' },
 ];
 
 export const SPOTS = [
@@ -27,11 +36,11 @@ export const GEAR = [
   { id: 'bait3', name: 'Moon Moth',     price: 120, luck: 2.4,   blurb: 'rare fish cannot resist' },
 ];
 
-export function speciesFor(spotId, hour, rng) {
+export function speciesFor(spotId, hour, rng, rareBoost = 1) {
   const pool = SPECIES.filter(s => s.spots.includes(spotId) && hour >= s.hours[0] && hour <= s.hours[1]);
   const list = pool.length ? pool : SPECIES.filter(s => s.spots.includes(spotId));
   // rarer, pricier fish bite less often
-  const weights = list.map(s => 100 / (4 + s.value));
+  const weights = list.map(s => (100 / (4 + s.value)) * (s.value >= 42 ? rareBoost : 1));
   let roll = rng() * weights.reduce((a, b) => a + b, 0);
   for (let i = 0; i < list.length; i++) { roll -= weights[i]; if (roll <= 0) return list[i]; }
   return list[list.length - 1];

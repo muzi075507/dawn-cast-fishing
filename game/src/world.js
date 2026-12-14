@@ -2,7 +2,7 @@
 // the reel fight with line tension, the catch log and the shop.
 // Rendering lives in render.js; this file never touches the canvas.
 
-import { SPOTS, GEAR, speciesFor, rollWeight, priceOf } from './species.js';
+import { SPOTS, GEAR, SPECIES, WEATHERS, speciesFor, rollWeight, priceOf } from './species.js';
 
 export const DAY_START = 5;    // 05:00, first light
 export const DAY_END = 20;     // 20:00, dusk: the day is sold and counted
@@ -29,6 +29,12 @@ export function newGame(rng = Math.random) {
     now: 0,
     shadows: [],             // fish silhouettes drifting under the surface
     ripples: [],
+    weather: WEATHERS[0],
+    weatherUntil: DAY_START + 2,
+    album: {},               // species id -> best kg caught
+    achievements: [],
+    streak: 0,
+    perfects: 0,
   };
 }
 
@@ -61,7 +67,8 @@ function castLine(game) {
 }
 
 function hookFish(game) {
-  const species = speciesFor(game.spot.id, game.hour, game.rng);
+  game.perfect = game.biteWindow - game.now > 0.6;   // struck within ~0.25s of the dip
+  const species = speciesFor(game.spot.id, game.hour, game.rng, game.weather.rare * (game.bait.id === 'bait3' ? 1.6 : 1));
   const kg = rollWeight(species, game.rng);
   game.fish = {
     species, kg,
@@ -72,23 +79,40 @@ function hookFish(game) {
     surgeAt: game.now + 0.8 + game.rng() * 1.6,
   };
   game.phase = 'fighting';
-  say(game, `Hooked! Hold to reel — keep the tension needle in the green.`);
+  say(game, game.perfect ? 'PERFECT HOOK! +50% price. Hold to reel!' : 'Hooked! Hold to reel — keep the tension needle in the green.');
 }
+
+export const ACHIEVEMENTS = [
+  { id: 'first', name: 'First Cast', test: g => g.log.length >= 1 },
+  { id: 'koi', name: 'Koi Hunter', test: g => !!g.album.koi },
+  { id: 'heavy', name: 'Heavyweight 8kg+', test: g => g.log.some(c => c.kg >= 8) },
+  { id: 'perfect3', name: 'Sharp Reflexes ×3', test: g => g.perfects >= 3 },
+  { id: 'album7', name: 'Album 7/10', test: g => Object.keys(g.album).length >= 7 },
+  { id: 'king', name: 'King Slayer', test: g => !!g.album.sturgeon },
+  { id: 'rich', name: '500-Coin Day', test: g => g.log.reduce((a, c) => a + c.price, 0) >= 500 },
+];
 
 function landFish(game) {
   const { species, kg } = game.fish;
-  const price = priceOf(species, kg);
+  let price = priceOf(species, kg);
+  if (game.perfect) { price = Math.round(price * 1.5); game.perfects++; }
+  game.streak++;
+  const isNew = !game.album[species.id];
+  if (!game.album[species.id] || kg > game.album[species.id]) game.album[species.id] = kg;
   game.log.push({ name: species.name, kg, price, hour: game.hour, spot: game.spot.name });
   game.lastCatch = { species, kg };
   game.coins += price;
   game.phase = 'caught';
   game.caughtAt = game.now;
-  say(game, `${species.name}, ${kg.toFixed(2)} kg — sold for ${price} coins. Click to cast again.`);
+  const fresh = ACHIEVEMENTS.filter(a => !game.achievements.includes(a.id) && a.test(game));
+  for (const a of fresh) game.achievements.push(a.id);
+  say(game, `${isNew ? 'NEW SPECIES! ' : ''}${species.name}, ${kg.toFixed(2)} kg — ${price} coins${fresh.length ? ` · 🏆 ${fresh.map(a => a.name).join(', ')}` : ''}. Click to cast again.`);
   game.fish = null;
   game.bobber = null;
 }
 
 function loseFish(game, why) {
+  game.streak = 0;
   game.phase = 'ready';
   game.fish = null;
   game.bobber = null;
@@ -120,6 +144,12 @@ export function update(game, dt) {
     }
   }
 
+  if (game.hour >= game.weatherUntil && game.phase !== 'dayend') {
+    game.weather = WEATHERS[Math.floor(game.rng() * WEATHERS.length)];
+    game.weatherUntil = game.hour + 1.5 + game.rng() * 1.5;
+    if (game.phase === 'ready') say(game, `${game.weather.icon} Weather turns: ${game.weather.name} — ${game.weather.blurb}.`);
+  }
+
   // ambient fish shadows and ripples, purely for life
   if (game.rng() < dt * 0.5 && game.shadows.length < 6) {
     game.shadows.push({ x: 0.3 + game.rng() * 0.65, y: 0.66 + game.rng() * 0.26, vx: (game.rng() - 0.5) * 0.02, s: 0.6 + game.rng() });
@@ -140,7 +170,7 @@ export function update(game, dt) {
       b.y = 0.65;
       game.phase = 'waiting';
       const luck = game.bait.luck || 1;
-      game.biteAt = game.now + (2.2 + game.rng() * 5.5) / luck;
+      game.biteAt = game.now + (2.2 + game.rng() * 5.5) / (luck * game.weather.bite);
       game.ripples.push({ x: b.x, y: 0.655, r: 4, a: 0.8 });
       say(game, 'The bobber settles. Watch it…');
     }
